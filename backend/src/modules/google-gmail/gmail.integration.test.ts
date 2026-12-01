@@ -52,7 +52,6 @@ test("owner connects Gmail, approval uses owner mail, and disconnect revokes cre
     try {
       if (server?.listening) await new Promise<void>(resolve => { server!.close(() => resolve()); server!.closeAllConnections(); });
       await prisma.emailIntegrationCredential.deleteMany({ where: { id: GMAIL_INTEGRATION_ID } });
-      if (requestIds.size) await prisma.auditEvent.deleteMany({ where: { requestId: { in: [...requestIds] } } });
       if (registrationId) await prisma.registrationRequest.deleteMany({ where: { id: registrationId } });
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     } finally { await prisma.$disconnect(); }

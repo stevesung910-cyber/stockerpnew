@@ -62,3 +62,33 @@ The API rejects state-changing cookie requests whose `Origin` does not exactly m
 Phase 2 uses the same `/api/v1` router, response envelopes, authenticated company context and permission middleware. Implemented endpoint groups and their current restrictions are maintained in [Inventory API](INVENTORY_API.md). All inventory list/detail/report queries include the authenticated `companyId`; request-supplied company IDs never establish tenant context.
 
 Posting and reversal require `Idempotency-Key`. Keys are scoped by company and operation, stored with a request hash and result document in the same transaction, and retained with the document. Reusing a key with another payload returns a conflict. Negative stock remains denied even when the explicit override key is present. GST rate resolution and projection rebuild are currently restricted.
+
+## Phase 2 acceptance
+
+Clients must send Idempotency-Key and X-Stock-Company when creating, editing a draft, posting or reversing stock documents. See [Inventory API](INVENTORY_API.md) for retry and error behavior.
+
+### Phase 4 shipping forms and commercial stock returns
+
+Let `F` be `/api/v1/trade/:orderKind/:orderId/fulfillments/:fulfillmentId`, with `SALES_ORDER` or `PURCHASE_ORDER` as the order kind. The existing fulfillment history includes original stock line IDs, location, base quantity and tracking identifiers.
+
+- `GET F/delivery-note` and `GET F/delivery-challan` require `sales.view` and a sales delivery. They return company and customer details, delivery number and status, order reference and shipped quantities. Use `?format=html` for a printable operational form. Identifying party details come from current masters. Statutory issuance and GST snapshots require the configuration decisions in [Business Rules](BUSINESS_RULES.md).
+- `GET F/returns?page=1` requires the corresponding sales or purchase view permission and returns up to 25 records.
+- `POST F/returns` requires the corresponding create permission, `X-Trade-Company` and an `Idempotency-Key`. Submit `financialYearId`, `effectiveDate` (YYYY-MM-DD) and `lines` with `sourceLineId`, `locationId` and `quantity` as a positive decimal string. An identical retry returns the original return ID. Reusing a key with a different payload returns 409.
+- `POST F/returns/:returnId/{submit,approve,cancel,post}` requires `X-Trade-Company`. Submission requires edit permission, approval requires approve permission and cancellation requires cancel permission. Posting requires approval permission plus `inventory.approve` and `inventory.receive` for sales or `inventory.issue` for purchase. Posting an already processed return ID returns the linked movement without writing another. Over-returns and invalid transitions return 409.
+- The return's linked stock document reports `POSTED` or `REVERSED`; before posting, use the return's workflow status. Reverse through the existing inventory stock-document reverse endpoint with the appropriate commercial cancel permission as well as `inventory.cancel`.
+
+### Phase 4 invoice preparation
+
+Under the same fulfillment path `F`, `GET F/invoices?page=1` lists up to 25 sales or purchase invoice drafts under the matching view permission. `POST F/invoices` uses the matching create permission, `X-Trade-Company` and `Idempotency-Key`. Submit `financialYearId`, `effectiveDate`, `dueDate`, `priceBasis` (`TAX_INCLUSIVE` or `TAX_EXCLUSIVE`) and `lines` with `sourceLineId`, decimal `quantity`, decimal `unitPrice` and optional decimal `discount` in company currency. Provide `supplierInvoiceNumber` for purchase drafts.
+
+`pricedAmount` equals the half-up currency-rounded line extension minus the line discount. `pricedTotal` and `discountTotal` reflect the sums of their line fields. These are preparation figures and the API supplies no taxable base or tax total. The draft number identifies the preparation record. Each draft is capped against the source fulfillment's remaining quantities after posted returns.
+
+`POST F/invoices/:invoiceId/{submit,approve,cancel}` uses edit, approve or cancel permission respectively and `X-Trade-Company`. Submit and approve revalidate source availability, currency, counterparty and open period. The post action returns 409 with `INVOICE_TAX_CONFIGURATION_REQUIRED` for an existing invoice the actor has permission to approve.
+
+### Phase 4 funds tracking
+
+`GET /api/v1/trade/funds/:fundKind?page=1&partyId=...` lists up to 25 documents of the given kind under its trade view permission. Kinds are `CUSTOMER_ADVANCE`, `CUSTOMER_RECEIPT`, `CUSTOMER_REFUND`, `SUPPLIER_ADVANCE`, `SUPPLIER_PAYMENT` and `SUPPLIER_REFUND`. The optional party filter is company-scoped. An active posted advance, receipt or payment includes its current `unallocatedAmount`, which is the original amount less active posted refunds.
+
+`POST /api/v1/trade/funds/:fundKind` requires the matching create permission, `X-Trade-Company` and `Idempotency-Key`. Supply `partyId`, `financialYearId`, `effectiveDate` (YYYY-MM-DD), positive decimal `amount`, `method` (`CASH` or `BANK`), `externalReference` and, for refunds, the original funds `sourceId`. The company supplies the currency. Reuse the key for an identical retry.
+
+`POST /api/v1/trade/funds/:fundKind/:fundsId/{submit,approve,cancel,post,reverse}` requires `X-Trade-Company`. Match the corresponding trade edit, approve or cancel permission. Posting uses approve permission, requires an open financial year and records `postedAt`. Reversal uses cancel permission and requires `reason`, `effectiveDate` and `financialYearId`, and records `reversedOn`. Identical posting and reversal retries return the committed result. Active posted refunds must be reversed before reversing their source. Conflicting retries, duplicate active external references and amounts above the available refund balance return 409. These records track external cash or bank activity at the document level.

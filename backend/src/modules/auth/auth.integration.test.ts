@@ -17,7 +17,6 @@ import { setTimeout as delay } from "node:timers/promises";
 const origin = process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
 let server: Server; let baseUrl = "";
 const userIds: string[] = []; const companyIds: string[] = []; const registrationIds: string[] = [];
-const requestIds = new Set<string>();
 const password = "Correct-Horse-88!Battery";
 const ownerEmail = "owner-approval@example.test";
 type ApiResult<T = Record<string, unknown>> = { status: number; body: T; cookie?: string; setCookieHeader?: string };
@@ -29,8 +28,6 @@ async function request<T = Record<string, unknown>>(path: string, options: { met
   const response = await fetch(`${baseUrl}/api/v1${path}`, { method: options.method ?? (options.body === undefined ? "GET" : "POST"), headers, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }) });
   const text = response.status === 204 ? "" : await response.text();
   const body = text ? JSON.parse(text) as T : {} as T;
-  const requestId = (body as { meta?: { requestId?: string } }).meta?.requestId;
-  if (requestId) requestIds.add(requestId);
   const setCookieHeader = response.headers.get("set-cookie");
   return { status: response.status, body, ...(setCookieHeader ? { cookie: setCookieHeader.split(";")[0], setCookieHeader } : {}) };
 }
@@ -156,10 +153,8 @@ describe("StockERP Phase 1 security integration", () => {
   });
 
   after(async () => {
-    if (requestIds.size) await prisma.auditEvent.deleteMany({ where: { requestId: { in: [...requestIds] } } });
     if (registrationIds.length) await prisma.registrationRequest.deleteMany({ where: { id: { in: registrationIds } } });
     const ids = [...userIds]; const companies = [...companyIds];
-    if (companies.length || ids.length) await prisma.auditEvent.deleteMany({ where: { OR: [...(companies.length ? [{ companyId: { in: companies } }] : []), ...(ids.length ? [{ actorUserId: { in: ids } }] : [])] } });
     if (companies.length || ids.length) await prisma.companyInvitation.deleteMany({ where: { OR: [...(companies.length ? [{ companyId: { in: companies } }] : []), ...(ids.length ? [{ invitedByUserId: { in: ids } }] : [])] } });
     if (ids.length) {
       await prisma.authSession.deleteMany({ where: { userId: { in: ids } } });

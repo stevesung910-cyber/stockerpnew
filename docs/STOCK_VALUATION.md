@@ -1,6 +1,6 @@
 # Stock Valuation Rules
 
-**Implemented in application code; database integration verification pending.**
+See [Phase 2 testing](PHASE2_TESTING.md) for unit and PostgreSQL acceptance results. The [transaction rules](TRANSACTION_RULES.md) define replay order and database valuation checks.
 
 ## Method
 
@@ -24,3 +24,7 @@ The `100 × ₹10` plus `100 × ₹20` example produces average ₹15; issuing 5
 ## Restricted behavior
 
 A receipt after an authorized negative issue cannot be valued consistently until the cost-adjustment and intervening-movement algorithm is approved and tested. Since posting such issues is disabled, the later-receipt correction path is also disabled.
+
+## Phase 3 policy
+
+Moving weighted average remains the default and applies to existing histories. Companies can select FIFO before their first posted movement. FIFO applies to opening, receipts, issues and adjustments, with cost allocations keyed to immutable ledger entries. Transfers retain allocation origins, and full reversals negate the original allocations. The [Phase 3 inventory contract](PHASE3_INVENTORY.md) describes posting treatment and return costing by movement.

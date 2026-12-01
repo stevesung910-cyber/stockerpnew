@@ -22,19 +22,20 @@ Status recorded during remediation; items marked pending require the isolated Po
 - [x] The reserved seeded `SUPER_ADMIN` role cannot be granted or edited by company membership APIs.
 - [x] Membership IDs and role IDs are scoped by active company and company-owned role relationship constraints.
 - [x] Company switching revalidates active membership and company status in the session update transaction.
-- [ ] Integration verification of escalation denials, no-mutation behavior, multi-company context and revocation.
+- [x] Phase 1 integration verifies escalation denials, multi-company context and revocation on the isolated database.
 
 ## Database and tenant boundaries
 
 - [x] `stockerp` pre-change backup created and archive listing verified.
 - [x] Test runner requires `DATABASE_URL_TEST`, `_test` database suffix, and a database distinct from `DATABASE_URL`.
 - [x] Test runner deploys tracked migrations only to the checked test DB and cleanup uses explicit created IDs.
-- [x] No table reset, truncate, global permission cleanup, or database ownership/grant change is used.
+- [x] No table reset, truncate or global permission cleanup was performed. Runtime grants were exercised only in the isolated test cluster.
 - [x] Runtime/migration connection separation is prepared through `DATABASE_URL` and a `DATABASE_URL_MIGRATION` deploy wrapper.
 - [x] RLS and transaction-local tenant context strategy documented; no speculative policy is applied to nonexistent business tables.
-- [ ] A `stockerp_test` URL is configured, but its live database identity and migration state could not be checked because PostgreSQL was unavailable.
-- [ ] Additive migration deployment and test database verification.
-- [ ] Runtime PostgreSQL privilege separation remains unapplied and requires separate approval.
+- [x] Identified isolated PostgreSQL databases before migrations or fixture writes.
+- [x] Verified additive migration deployment and live PostgreSQL catalog on isolated fresh and upgrade databases.
+- [x] Exercised restricted runtime privileges in the isolated test cluster.
+- [ ] Verify grants on the intended release environment during approved rollout.
 
 ## Browser and operations
 
@@ -44,18 +45,21 @@ Status recorded during remediation; items marked pending require the isolated Po
 - [x] CSRF origin guard remains active for cookie-authenticated writes.
 - [x] In-memory rate limiting is abstracted behind an atomic `RateLimitStore` contract; multi-instance shared implementation is not included.
 - [ ] Final production build and frontend session-flow verification.
-# Phase 2 inventory controls (implementation present; PostgreSQL verification pending)
+# Phase 2 inventory controls
 
-- [x] Server derives active company from authenticated membership; inventory API queries are company-scoped.
-- [x] Tenant relations use composite company keys where modeled; database migration adds hierarchy and lifecycle triggers.
-- [x] Routes check server-side permissions. `inventory.negative_stock_override`, `finance.period_reopen` and `inventory.reconcile` are not automatically granted.
-- [x] Stock postings and reversals use idempotency keys and transactional audit writes.
-- [x] Negative stock is rejected even for a caller who has the override key until valuation behavior is implemented.
-- [x] Ledger UPDATE/DELETE protection is included in the migration SQL.
-- [ ] Run tenant, permission, trigger, migration and concurrency tests on isolated `_test` PostgreSQL.
-- [ ] Configure and verify separate runtime and migration DB roles; the current environment has not been changed.
-- [ ] Review migration status and a fresh backup before separately approving development deployment.
-- [ ] Confirm GST jurisdiction/rate precedence and complete the safe tax-resolution boundary.
-- [ ] Define and test an authorized projection rebuild procedure before exposing it.
+- [x] Inventory derives the active company and permissions from the authenticated membership.
+- [x] Composite tenant keys and PostgreSQL ledger guards validate document, line, tenant, item, movement type, quantity, and location as applicable.
+- [x] Posted lines reject update, deletion and reparenting. Ledger and audit mutation guards cover update, delete, and truncate.
+- [x] Posting, reversal, and related period/master writes share a company lock and commit with transactional audit records.
+- [x] Keyed create, post and reversal support replay and reject mismatched payloads. The stock form retains pending keys and the draft ID.
+- [x] A database check and API validation enforce nonnegative on-hand quantities.
+- [x] System-role grants are backfilled to the new-company policy without granting negative override, reopen or reconciliation.
+- [ ] Before rollout, verify runtime role ownership, inherited grants and effective privileges on the intended target. Keep the migration account separate.
+- [ ] Review the intended target's migration status, existing ledger and balances, and a verified backup before an approved deployment.
+- [ ] Complete GST business rules and controlled projection recovery in their own scope.
 
-See [Owner-controlled registration approval](OWNER_REGISTRATION_APPROVAL.md) for the registration and legacy-session rollout checks.
+See [Phase 2 remediation](PHASE2_REMEDIATION_REPORT.md) for verification and rollout status and [owner-controlled registration approval](OWNER_REGISTRATION_APPROVAL.md) for registration checks.
+
+## Phase 2 acceptance
+
+Verify both stock mutation headers, post-lock session and permission checks, enabled ledger/document/line/audit triggers, and denial of ledger/audit mutation privileges for the deployment runtime account. Auth and Gmail tests retain audit records. Give Gmail exclusive use of its test database.

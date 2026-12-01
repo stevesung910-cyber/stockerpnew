@@ -63,7 +63,14 @@ model User {
   createdInvitations CompanyInvitation[] @relation("InvitationCreator")
 }
 
+enum StockValuationMethod {
+  WEIGHTED_AVERAGE
+  FIFO
+}
+
 model Company {
+  tradeDocuments TradeDocument[]
+  stockValuationMethod StockValuationMethod @default(WEIGHTED_AVERAGE)
   id           String @id @default(cuid())
   name         String
   legalName    String?
@@ -255,6 +262,10 @@ model AuditEvent {
 }
 
 model FinancialYear {
+  tradeFunds TradeFunds[]
+  tradeFundsReversals TradeFunds[] @relation("TradeFundsReversalPeriod")
+  tradeInvoices TradeInvoice[]
+  tradeReturns TradeReturn[]
   id String @id @default(cuid())
   companyId String
   code String
@@ -346,6 +357,7 @@ model GstTaxConfiguration {
 }
 
 model Item {
+  tradeLines TradeLine[]
   id String @id @default(cuid())
   companyId String
   code String
@@ -355,7 +367,16 @@ model Item {
   baseUnitId String
   hsnCodeId String?
   taxConfigurationId String?
+  batchTracked Boolean @default(false)
+  serialTracked Boolean @default(false)
   reorderLevel Decimal @default(0) @db.Decimal(20,6)
+  minimumStock Decimal @default(0) @db.Decimal(20,6)
+  maximumStock Decimal? @db.Decimal(20,6)
+  reorderQuantity Decimal @default(0) @db.Decimal(20,6)
+  safetyStock Decimal @default(0) @db.Decimal(20,6)
+  leadTimeDays Int @default(0)
+  reorderPolicies WarehouseReorderPolicy[]
+  stockReservations StockReservation[]
   active Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -390,6 +411,8 @@ model ItemUnitConversion {
 }
 
 model Supplier {
+  tradeFunds TradeFunds[]
+  tradeDocuments TradeDocument[]
   id String @id @default(cuid())
   companyId String
   code String
@@ -408,6 +431,8 @@ model Supplier {
 }
 
 model Customer {
+  tradeFunds TradeFunds[]
+  tradeDocuments TradeDocument[]
   id String @id @default(cuid())
   companyId String
   code String
@@ -425,7 +450,16 @@ model Customer {
   @@index([companyId, name])
 }
 
+enum StockCondition {
+  AVAILABLE
+  DAMAGED
+  REJECTED
+  TRANSIT
+}
+
 model WarehouseLocation {
+  tradeReturnLines TradeReturnLine[]
+  stockCondition StockCondition @default(AVAILABLE)
   id String @id @default(cuid())
   companyId String
   warehouseId String
@@ -437,6 +471,10 @@ model WarehouseLocation {
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   parent WarehouseLocation? @relation("LocationTree", fields: [parentId, companyId, warehouseId], references: [id, companyId, warehouseId], onDelete: Restrict)
   children WarehouseLocation[] @relation("LocationTree")
+  reorderPolicies WarehouseReorderPolicy[]
+  stockReservations StockReservation[]
+  transit StockTransit?
+  receiptDestinationLines StockDocumentLine[] @relation("TransitReceiptDestination")
   balances StockBalance[]
   ledgerEntries StockLedgerEntry[]
   documentLines StockDocumentLine[]
@@ -445,6 +483,22 @@ model WarehouseLocation {
   @@unique([id, companyId])
   @@unique([companyId, warehouseId, code])
   @@index([companyId, warehouseId, parentId])
+}
+
+model WarehouseReorderPolicy {
+  companyId String
+  itemId String
+  warehouseId String
+  minimumStock Decimal @db.Decimal(20,6)
+  maximumStock Decimal? @db.Decimal(20,6)
+  reorderLevel Decimal @db.Decimal(20,6)
+  reorderQuantity Decimal @db.Decimal(20,6)
+  safetyStock Decimal @db.Decimal(20,6)
+  leadTimeDays Int
+  item Item @relation(fields: [itemId, companyId], references: [id, companyId], onDelete: Restrict)
+  warehouse WarehouseLocation @relation(fields: [warehouseId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@id([companyId, itemId, warehouseId])
+  @@index([companyId, warehouseId])
 }
 
 model OpeningStockBatch {
@@ -461,6 +515,8 @@ model OpeningStockBatch {
 }
 
 model StockDocument {
+  tradeReturn TradeReturn?
+  tradeFulfillment TradeFulfillment?
   id String @id @default(cuid())
   companyId String
   financialYearId String
@@ -470,10 +526,16 @@ model StockDocument {
   documentNumber String
   effectiveDate DateTime @db.Date
   reason String?
+  movementKind String?
+  referenceType String?
+  referenceId String?
+  referenceNumber String?
+  remarks String?
   reversalOfId String?
   createdByUserId String
   postedByUserId String?
   postedAt DateTime?
+  postingOrder Int? @unique
   reversedByUserId String?
   reversedAt DateTime?
   createdAt DateTime @default(now())
@@ -486,14 +548,19 @@ model StockDocument {
   lines StockDocumentLine[]
   ledgerEntries StockLedgerEntry[]
   idempotencyRecords StockIdempotencyRecord[]
+  transitDispatch StockTransit? @relation("TransitDispatch")
+  transitReceipt StockTransit? @relation("TransitReceipt")
   @@unique([id, companyId])
   @@unique([companyId, reversalOfId])
   @@unique([companyId, documentNumber])
   @@index([companyId, effectiveDate, status])
   @@index([companyId, type, createdAt])
+  @@index([companyId, referenceType, referenceId], map: "StockDocument_source_reference_idx")
 }
 
 model StockDocumentLine {
+  invoiceLines TradeInvoiceLine[]
+  returnLines TradeReturnLine[]
   id String @id @default(cuid())
   companyId String
   documentId String
@@ -501,12 +568,19 @@ model StockDocumentLine {
   itemId String
   locationId String
   destinationLocationId String?
+  receiptDestinationId String?
   enteredQuantity Decimal @db.Decimal(20,6)
   enteredUnitId String
   conversionFactor Decimal @db.Decimal(20,6)
   baseQuantity Decimal @db.Decimal(20,6)
   unitCost Decimal @db.Decimal(20,8)
   lineValue Decimal @db.Decimal(20,2)
+  batchNumber String?
+  serialNumber String?
+  manufacturedOn DateTime? @db.Date
+  expiresOn DateTime? @db.Date
+  systemQuantity Decimal? @db.Decimal(20,6)
+  physicalQuantity Decimal? @db.Decimal(20,6)
   hsnSnapshot String?
   taxSnapshot Json?
   document StockDocument @relation(fields: [documentId, companyId], references: [id, companyId], onDelete: Restrict)
@@ -514,10 +588,26 @@ model StockDocumentLine {
   enteredUnit UnitOfMeasure @relation(fields: [enteredUnitId, companyId], references: [id, companyId], onDelete: Restrict)
   location WarehouseLocation @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict)
   destinationLocation WarehouseLocation? @relation("DestinationLocation", fields: [destinationLocationId, companyId], references: [id, companyId], onDelete: Restrict)
+  receiptDestination WarehouseLocation? @relation("TransitReceiptDestination", fields: [receiptDestinationId, companyId], references: [id, companyId], onDelete: Restrict)
   ledgerEntries StockLedgerEntry[]
   @@unique([id, companyId])
   @@unique([companyId, documentId, lineNumber])
   @@index([companyId, itemId, documentId])
+  @@index([companyId, serialNumber])
+  @@index([companyId, itemId, batchNumber])
+}
+
+model StockTransit {
+  companyId String
+  dispatchId String
+  locationId String
+  receiptId String?
+  dispatch StockDocument @relation("TransitDispatch", fields: [dispatchId, companyId], references: [id, companyId], onDelete: Restrict)
+  receipt StockDocument? @relation("TransitReceipt", fields: [receiptId, companyId], references: [id, companyId], onDelete: Restrict)
+  location WarehouseLocation @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@id([dispatchId, companyId])
+  @@unique([locationId, companyId])
+  @@unique([receiptId, companyId])
 }
 
 model StockLedgerEntry {
@@ -533,6 +623,7 @@ model StockLedgerEntry {
   signedInventoryValue Decimal @db.Decimal(20,2)
   unitCost Decimal @db.Decimal(20,8)
   entryType StockDocumentType
+  valuationMethod StockValuationMethod @default(WEIGHTED_AVERAGE)
   reversalOfId String?
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   item Item @relation(fields: [itemId, companyId], references: [id, companyId], onDelete: Restrict)
@@ -541,10 +632,43 @@ model StockLedgerEntry {
   line StockDocumentLine @relation(fields: [lineId, companyId], references: [id, companyId], onDelete: Restrict)
   reversalOf StockLedgerEntry? @relation("LedgerReversal", fields: [reversalOfId, companyId], references: [id, companyId], onDelete: Restrict)
   reversals StockLedgerEntry[] @relation("LedgerReversal")
+  fifoAllocations StockFifoAllocation[] @relation("FifoEntry")
+  fifoOriginAllocations StockFifoAllocation[] @relation("FifoOrigin")
   @@unique([id, companyId])
   @@unique([companyId, documentId, lineId, locationId])
   @@index([companyId, itemId, locationId, effectiveDate, createdAt])
   @@index([companyId, documentId])
+}
+
+model StockFifoAllocation {
+  companyId String
+  entryId String
+  originId String
+  quantity Decimal @db.Decimal(20,6)
+  value Decimal @db.Decimal(20,2)
+  entry StockLedgerEntry @relation("FifoEntry", fields: [entryId, companyId], references: [id, companyId], onDelete: Restrict)
+  origin StockLedgerEntry @relation("FifoOrigin", fields: [originId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@id([companyId, entryId, originId])
+  @@index([companyId, originId])
+}
+
+model StockReservation {
+  id String @id @default(cuid())
+  companyId String
+  itemId String
+  locationId String
+  batchNumber String?
+  serialNumber String?
+  quantity Decimal @db.Decimal(20,6)
+  reference String
+  createdByUserId String
+  createdAt DateTime @default(now())
+  releasedByUserId String?
+  releasedAt DateTime?
+  item Item @relation(fields: [itemId, companyId], references: [id, companyId], onDelete: Restrict)
+  location WarehouseLocation @relation(fields: [locationId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@unique([companyId, reference])
+  @@index([companyId, itemId, locationId, releasedAt])
 }
 
 model StockBalance {
@@ -569,6 +693,7 @@ model StockIdempotencyRecord {
   key String
   requestHash String
   resultDocumentId String
+  resultSnapshot Json?
   createdAt DateTime @default(now())
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   resultDocument StockDocument @relation(fields: [resultDocumentId, companyId], references: [id, companyId], onDelete: Restrict)
@@ -637,4 +762,225 @@ model GmailOAuthState {
   expiresAt          DateTime
 
   @@index([expiresAt])
+}
+
+enum TradeKind {
+  SALES_ENQUIRY
+  SALES_QUOTATION
+  SALES_ORDER
+  PURCHASE_INDENT
+  PURCHASE_ENQUIRY
+  PURCHASE_ORDER
+}
+
+enum TradeStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  CANCELLED
+}
+
+model TradeDocument {
+  fulfillments TradeFulfillment[]
+  id String @id @default(cuid())
+  companyId String
+  kind TradeKind
+  status TradeStatus @default(DRAFT)
+  number String
+  effectiveDate DateTime @db.Date
+  currency String
+  customerId String?
+  supplierId String?
+  sourceId String?
+  remarks String?
+  total Decimal @db.Decimal(20,2)
+  createdBy String
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customer Customer? @relation(fields: [customerId, companyId], references: [id, companyId], onDelete: Restrict)
+  supplier Supplier? @relation(fields: [supplierId, companyId], references: [id, companyId], onDelete: Restrict)
+  source TradeDocument? @relation("TradeSource", fields: [sourceId, companyId], references: [id, companyId], onDelete: Restrict)
+  successors TradeDocument[] @relation("TradeSource")
+  lines TradeLine[]
+  @@unique([id, companyId])
+  @@unique([companyId, number])
+  @@index([companyId, kind, createdAt])
+}
+
+model TradeLine {
+  fulfillments TradeFulfillmentLine[]
+  @@unique([id,documentId,companyId])
+  id String @id @default(cuid())
+  companyId String
+  documentId String
+  position Int
+  itemId String
+  quantity Decimal @db.Decimal(20,6)
+  unitPrice Decimal @db.Decimal(20,8)
+  amount Decimal @db.Decimal(20,2)
+  document TradeDocument @relation(fields: [documentId, companyId], references: [id, companyId], onDelete: Restrict)
+  item Item @relation(fields: [itemId, companyId], references: [id, companyId], onDelete: Restrict)
+  @@unique([companyId, documentId, position])
+}
+
+model TradeFulfillment {
+  invoices TradeInvoice[]
+  returns TradeReturn[]
+  @@unique([id,companyId])
+  id String @id
+  companyId String
+  orderId String
+  stockDocumentId String
+  idempotencyKey String
+  requestHash String
+  createdAt DateTime @default(now())
+  order TradeDocument @relation(fields: [orderId,companyId], references: [id,companyId], onDelete: Restrict)
+  stockDocument StockDocument @relation(fields: [stockDocumentId,companyId], references: [id,companyId], onDelete: Restrict)
+  lines TradeFulfillmentLine[]
+  @@unique([companyId,idempotencyKey])
+  @@unique([stockDocumentId,companyId])
+  @@unique([id,orderId,companyId])
+  @@index([companyId,orderId])
+}
+
+model TradeFulfillmentLine {
+  id String @id @default(cuid())
+  companyId String
+  orderId String
+  fulfillmentId String
+  orderLineId String
+  quantity Decimal @db.Decimal(20,6)
+  orderLine TradeLine @relation(fields: [orderLineId,orderId,companyId], references: [id,documentId,companyId], onDelete: Restrict)
+  fulfillment TradeFulfillment @relation(fields: [fulfillmentId,orderId,companyId], references: [id,orderId,companyId], onDelete: Restrict)
+  @@index([companyId,orderLineId])
+}
+
+model TradeReturn {
+  id String @id @default(cuid())
+  companyId String
+  fulfillmentId String
+  stockDocumentId String?
+  number String
+  status TradeStatus @default(DRAFT)
+  effectiveDate DateTime @db.Date
+  financialYearId String
+  idempotencyKey String
+  requestHash String
+  createdBy String
+  createdAt DateTime @default(now())
+  fulfillment TradeFulfillment @relation(fields: [fulfillmentId,companyId], references: [id,companyId], onDelete: Restrict)
+  stockDocument StockDocument? @relation(fields: [stockDocumentId,companyId], references: [id,companyId], onDelete: Restrict)
+  financialYear FinancialYear @relation(fields: [financialYearId,companyId], references: [id,companyId], onDelete: Restrict)
+  lines TradeReturnLine[]
+  @@unique([id,companyId])
+  @@unique([companyId,idempotencyKey])
+  @@unique([companyId,number])
+  @@unique([stockDocumentId,companyId])
+  @@index([companyId,fulfillmentId])
+}
+
+model TradeReturnLine {
+  id String @id @default(cuid())
+  companyId String
+  returnId String
+  sourceLineId String
+  locationId String
+  quantity Decimal @db.Decimal(20,6)
+  document TradeReturn @relation(fields: [returnId,companyId], references: [id,companyId], onDelete: Restrict)
+  sourceLine StockDocumentLine @relation(fields: [sourceLineId,companyId], references: [id,companyId], onDelete: Restrict)
+  location WarehouseLocation @relation(fields: [locationId,companyId], references: [id,companyId], onDelete: Restrict)
+  @@unique([companyId,returnId,sourceLineId])
+  @@index([companyId,sourceLineId])
+}
+
+enum TradePriceBasis {
+  TAX_INCLUSIVE
+  TAX_EXCLUSIVE
+}
+
+model TradeInvoice {
+  id String @id @default(cuid())
+  companyId String
+  fulfillmentId String
+  financialYearId String
+  number String
+  supplierInvoiceNumber String?
+  status TradeStatus @default(DRAFT)
+  effectiveDate DateTime @db.Date
+  dueDate DateTime @db.Date
+  currency String
+  priceBasis TradePriceBasis
+  pricedTotal Decimal @db.Decimal(20,2)
+  discountTotal Decimal @db.Decimal(20,2)
+  idempotencyKey String
+  requestHash String
+  createdBy String
+  createdAt DateTime @default(now())
+  fulfillment TradeFulfillment @relation(fields: [fulfillmentId,companyId], references: [id,companyId], onDelete: Restrict)
+  financialYear FinancialYear @relation(fields: [financialYearId,companyId], references: [id,companyId], onDelete: Restrict)
+  lines TradeInvoiceLine[]
+  @@unique([id,companyId])
+  @@unique([companyId,idempotencyKey])
+  @@unique([companyId,number])
+  @@index([companyId,fulfillmentId])
+}
+
+model TradeInvoiceLine {
+  id String @id @default(cuid())
+  companyId String
+  invoiceId String
+  sourceLineId String
+  quantity Decimal @db.Decimal(20,6)
+  unitPrice Decimal @db.Decimal(20,8)
+  discount Decimal @db.Decimal(20,2)
+  pricedAmount Decimal @db.Decimal(20,2)
+  document TradeInvoice @relation(fields: [invoiceId,companyId], references: [id,companyId], onDelete: Restrict)
+  sourceLine StockDocumentLine @relation(fields: [sourceLineId,companyId], references: [id,companyId], onDelete: Restrict)
+  @@unique([companyId,invoiceId,sourceLineId])
+}
+
+enum TradeFundsKind {
+  CUSTOMER_ADVANCE
+  CUSTOMER_RECEIPT
+  CUSTOMER_REFUND
+  SUPPLIER_ADVANCE
+  SUPPLIER_PAYMENT
+  SUPPLIER_REFUND
+}
+
+model TradeFunds {
+  id String @id @default(cuid())
+  companyId String
+  kind TradeFundsKind
+  number String
+  status TradeStatus @default(DRAFT)
+  customerId String?
+  supplierId String?
+  financialYearId String
+  effectiveDate DateTime @db.Date
+  currency String
+  amount Decimal @db.Decimal(20,2)
+  method String
+  externalReference String
+  sourceId String?
+  postedAt DateTime?
+  reversedOn DateTime? @db.Date
+  reversalFinancialYearId String?
+  reversalReason String?
+  reversalHash String?
+  idempotencyKey String
+  requestHash String
+  createdBy String
+  createdAt DateTime @default(now())
+  customer Customer? @relation(fields: [customerId,companyId], references: [id,companyId], onDelete: Restrict)
+  supplier Supplier? @relation(fields: [supplierId,companyId], references: [id,companyId], onDelete: Restrict)
+  financialYear FinancialYear @relation(fields: [financialYearId,companyId], references: [id,companyId], onDelete: Restrict)
+  reversalFinancialYear FinancialYear? @relation("TradeFundsReversalPeriod", fields: [reversalFinancialYearId,companyId], references: [id,companyId], onDelete: Restrict)
+  source TradeFunds? @relation("TradeFundsRefund", fields: [sourceId,companyId], references: [id,companyId], onDelete: Restrict)
+  refunds TradeFunds[] @relation("TradeFundsRefund")
+  @@unique([id,companyId])
+  @@unique([companyId,idempotencyKey])
+  @@unique([companyId,number])
+  @@index([companyId,kind,createdAt])
+  @@index([companyId,sourceId])
 }

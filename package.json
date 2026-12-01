@@ -14,6 +14,7 @@
     "test:phase1": "npm --workspace backend run test:phase1",
     "test:phase1:unit": "npm --workspace backend run test:phase1:unit",
     "test:phase2": "npm --workspace backend run test:phase2",
+    "test:phase4": "node scripts/development/test-phase4.mjs",
     "test:phase2:unit": "npm --workspace backend run test:phase2:unit",
     "db:generate": "npm --workspace backend run db:generate",
     "db:migrate": "npm --workspace backend run db:migrate",

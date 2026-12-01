@@ -73,3 +73,28 @@ Thumbs.db
 # Temporary backups and generated metadata
 *.bak
 *.tsbuildinfo
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local backups
+backups/
+
+# OS files
+.DS_Store
+Thumbs.db

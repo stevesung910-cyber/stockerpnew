@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { stockCompanyTransaction } from "../../database/stock-company-transaction";
 import { prisma } from "../../database/prisma";
 import { accountEligibility } from "../auth/account-eligibility";
 import { requireAuth, requireCompany, requirePermission, requireVerifiedEmail } from "../auth/auth.middleware";
@@ -96,12 +97,12 @@ companiesRouter.get("/current", requireCompany, requirePermission("company.view"
 companiesRouter.patch("/current", requireCompany, requirePermission("company.edit"), async (req, res, next) => {
   try {
     const input = updateCompanySchema.parse(req.body);
-    const company = await prisma.$transaction(async tx => {
+    const company = await stockCompanyTransaction(req.auth!.companyId!, async tx => {
       await assertActiveCompanyPermission(tx, req.auth!.userId, req.auth!.companyId!, "company.edit");
       const updated = await tx.company.update({ where: { id: req.auth!.companyId }, data: input, select: companySelect });
       await writeAuditEvent(tx, { ...auditContext(req), action: AUDIT_ACTIONS.COMPANY_UPDATED, targetType: "Company", targetId: updated.id, outcome: "SUCCESS", metadata: { changedFields: Object.keys(input) } });
       return updated;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { company }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });
@@ -109,7 +110,7 @@ companiesRouter.patch("/current", requireCompany, requirePermission("company.edi
 companiesRouter.patch("/current/status", requireCompany, requirePermission("company.edit"), async (req, res, next) => {
   try {
     const { active } = z.object({ active: z.boolean() }).parse(req.body);
-    const company = await prisma.$transaction(async tx => {
+    const company = await stockCompanyTransaction(req.auth!.companyId!, async tx => {
       await assertActiveCompanyPermission(tx, req.auth!.userId, req.auth!.companyId!, "company.edit");
       const updated = await tx.company.update({ where: { id: req.auth!.companyId }, data: { active }, select: companySelect });
       if (!active) {
@@ -118,7 +119,7 @@ companiesRouter.patch("/current/status", requireCompany, requirePermission("comp
       }
       await writeAuditEvent(tx, { ...auditContext(req), action: AUDIT_ACTIONS.COMPANY_STATUS_CHANGED, targetType: "Company", targetId: updated.id, outcome: "SUCCESS", metadata: { active } });
       return updated;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { company }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });
@@ -126,7 +127,7 @@ companiesRouter.patch("/current/status", requireCompany, requirePermission("comp
 companiesRouter.patch("/:companyId/status", async (req, res, next) => {
   try {
     const { active } = z.object({ active: z.boolean() }).parse(req.body); const companyId = String(req.params.companyId);
-    const company = await prisma.$transaction(async tx => {
+    const company = await stockCompanyTransaction(companyId, async tx => {
       await assertActiveCompanyPermission(tx, req.auth!.userId, companyId, "company.edit", true);
       const updated = await tx.company.update({ where: { id: companyId }, data: { active, ...(active ? { archivedAt: null } : {}) }, select: companySelect });
       if (!active) {
@@ -135,7 +136,7 @@ companiesRouter.patch("/:companyId/status", async (req, res, next) => {
       }
       await writeAuditEvent(tx, { ...auditContext(req), actorUserId: req.auth!.userId, companyId: updated.id, action: AUDIT_ACTIONS.COMPANY_STATUS_CHANGED, targetType: "Company", targetId: updated.id, outcome: "SUCCESS", metadata: { active } });
       return updated;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { company }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });
@@ -143,14 +144,14 @@ companiesRouter.patch("/:companyId/status", async (req, res, next) => {
 companiesRouter.post("/:companyId/archive", async (req, res, next) => {
   try {
     const companyId = String(req.params.companyId);
-    const company = await prisma.$transaction(async tx => {
+    const company = await stockCompanyTransaction(companyId, async tx => {
       await assertActiveCompanyPermission(tx, req.auth!.userId, companyId, "company.edit");
       const updated = await tx.company.update({ where: { id: companyId }, data: { active: false, archivedAt: new Date() }, select: companySelect });
       await tx.authSession.updateMany({ where: { activeCompanyId: updated.id, revokedAt: null }, data: { activeCompanyId: null } });
       await tx.companyInvitation.updateMany({ where: { companyId: updated.id, acceptedAt: null, revokedAt: null }, data: { revokedAt: new Date() } });
       await writeAuditEvent(tx, { ...auditContext(req), actorUserId: req.auth!.userId, companyId: updated.id, action: AUDIT_ACTIONS.COMPANY_ARCHIVED, targetType: "Company", targetId: updated.id, outcome: "SUCCESS" });
       return updated;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { company }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });
@@ -263,7 +264,7 @@ companiesRouter.post("/invitations/accept", requireVerifiedEmail, async (req, re
 companiesRouter.patch("/members/:membershipId", requireCompany, requirePermission("users.edit"), async (req, res, next) => {
   try {
     const input = z.object({ status: z.enum(["ACTIVE", "SUSPENDED"]).optional(), roleCode: z.string().min(2).max(50).optional() }).refine(value => Object.keys(value).length > 0).parse(req.body);
-    const membership = await prisma.$transaction(async tx => {
+    const membership = await stockCompanyTransaction(req.auth!.companyId!, async tx => {
       const current = await tx.companyMembership.findFirst({ where: { id: String(req.params.membershipId), companyId: req.auth!.companyId }, include: { role: true } });
       if (!current) throw Object.assign(new Error("Company membership not found."), { status: 404, code: "MEMBERSHIP_NOT_FOUND" });
       if (current.userId === req.auth!.userId && (input.status === "SUSPENDED" || input.roleCode !== undefined)) throw Object.assign(new Error("You cannot suspend or change your own company role."), { status: 409, code: "SELF_LOCKOUT_BLOCKED" });
@@ -279,7 +280,7 @@ companiesRouter.patch("/members/:membershipId", requireCompany, requirePermissio
       const updated = await tx.companyMembership.update({ where: { id: current.id }, data: { ...(input.status ? { status: input.status } : {}), ...(roleId ? { roleId } : {}) }, include: { user: { select: { id: true, email: true, displayName: true, active: true } }, role: { select: { id: true, code: true, name: true } } } });
       await writeAuditEvent(tx, { ...auditContext(req), action: AUDIT_ACTIONS.MEMBERSHIP_UPDATED, targetType: "CompanyMembership", targetId: updated.id, outcome: "SUCCESS", metadata: { targetUserId: updated.user.id, status: updated.status, roleCode: updated.role.code } });
       return updated;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { member: { id: membership.id, status: membership.status, user: membership.user, role: membership.role } }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });
@@ -295,7 +296,7 @@ companiesRouter.get("/roles", requireCompany, requirePermission("roles.view"), a
 companiesRouter.patch("/roles/:roleId", requireCompany, requirePermission("roles.edit"), async (req, res, next) => {
   try {
     const input = z.object({ name: z.string().trim().min(2).max(100).optional(), description: z.string().trim().max(250).nullable().optional(), permissions: z.array(z.string().min(1).max(100)).max(500).optional() }).refine(value => Object.keys(value).length > 0).parse(req.body);
-    const updated = await prisma.$transaction(async tx => {
+    const updated = await stockCompanyTransaction(req.auth!.companyId!, async tx => {
       const role = await assertRoleEditAuthority(tx, req.auth!.userId, req.auth!.companyId!, String(req.params.roleId));
       if (role.code === "SUPER_ADMIN") throw Object.assign(new Error("The reserved Super Admin role cannot be edited through company role management."), { status: 403, code: "ROLE_EDIT_FORBIDDEN" });
       const uniquePermissions = input.permissions ? [...new Set(input.permissions)] : undefined;
@@ -311,7 +312,7 @@ companiesRouter.patch("/roles/:roleId", requireCompany, requirePermission("roles
       const result = await tx.companyRole.findUniqueOrThrow({ where: { id: role.id }, include: { permissions: { include: { permission: { select: { key: true } } } } } });
       await writeAuditEvent(tx, { ...auditContext(req), action: AUDIT_ACTIONS.ROLE_UPDATED, targetType: "CompanyRole", targetId: result.id, outcome: "SUCCESS", metadata: { roleCode: result.code, changedFields: Object.keys(input), permissions: result.permissions.map(link => link.permission.key) } });
       return result;
-    }, { isolationLevel: "Serializable" });
+    });
     res.json({ data: { role: { id: updated.id, code: updated.code, name: updated.name, description: updated.description, permissions: updated.permissions.map(link => link.permission.key) } }, meta: { requestId: req.requestId } });
   } catch (error) { next(error); }
 });

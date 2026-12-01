@@ -1,25 +1,25 @@
-# Phase 2 Testing
+# Phase 2 acceptance test record
 
-## Executed
+PostgreSQL 16 ran in a dedicated temporary cluster bound to loopback. Each connection was checked against the intended test database before writes. Verification used fresh and legacy-upgrade databases plus a distinct database for the Phase 1 and Gmail regressions.
 
-- `npm run test:phase1:unit` — Phase 1 auth-security and audit unit tests; run separately from PostgreSQL integration tests.
-- `npm run typecheck` — passed for shared, backend and frontend after the current changes.
-- `npm run build` — passed for shared, backend and frontend; Vite production bundle completed.
-- `npm run test:phase2:unit` — passed 3 moving-average/decimal valuation unit tests.
-- Combined unit-run count: 10 (7 Phase 1 auth-security/audit tests and 3 Phase 2 valuation tests).
-- Phase 1 auth integration source was compared with the saved pre-delivery copy: all 10 earlier test cases remain, with one additional email-delivery-failure regression test. No Phase 1 test was removed from the current source or its runner.
-- `npm run db:generate` — passed with Prisma 6.19.3.
-- `npx prisma validate --schema database/prisma/schema.prisma` — passed.
-- Migration SQL static review — additive `CREATE`/`ALTER ADD` statements, company-scoped indexes/FKs, overlap/hierarchy/lifecycle/append-only triggers; no `DROP` or `TRUNCATE` found.
+| Check | Command | Result |
+|---|---|---|
+| Client generation and schema validation | npm run db:generate and prisma validate --schema database/prisma/schema.prisma | PASS. Prisma 6.19.3 generated the client and validated the schema. |
+| Typecheck and build | npm run typecheck and npm run build | PASS. Shared, backend and frontend compiled. Vite generated the production bundle. |
+| Lint | npm run --if-present lint --workspaces | NOT APPLICABLE. The workspaces expose no lint script. |
+| Phase 2 units | npm run test:phase2:unit | PASS. 4 passed, 0 failed. |
+| Phase 1 units | npm run test:phase1:unit | PASS. 21 passed, 0 failed, including Gmail and SMTP unit cases. |
+| SMTP units | npm run test:smtp | PASS. 4 passed, 0 failed. |
+| Fresh PostgreSQL | npm run test:phase2 | PASS. Eight migrations applied. 19 passed, 0 failed. The upgrade-only case was skipped here. |
+| Legacy upgrade | prisma migrate deploy, phase2_upgrade_fixture.sql, prisma migrate deploy, and STOCKERP_VERIFY_UPGRADE=1 node --import tsx --test for both inventory integration files | PASS. Six preceding migrations installed before the legacy fixture. Both remaining migrations applied. 20 passed, 0 failed. |
+| Installed guards | psql -f database/prisma/tests/phase2_catalog.sql | PASS. Nine enabled trigger attachments, event masks, deferrability and expected index/constraint properties were checked on fresh and upgrade targets. |
+| Restricted database role | psql -f database/prisma/tests/phase2_runtime_role.sql, then node --import tsx --test backend/src/modules/inventory/posting.integration.test.ts as the runtime account | PASS. Append-only privileges and sequence access were checked. 17 passed, 0 failed. One upgrade-only case skipped. |
+| Phase 1 and Gmail integration | npm run test:phase1 and npm run test:gmail twice serially | PASS. Phase 1 ran 26 tests per run. Gmail ran 1 per run. No failures in either repeat pair. Audit records remained in place. |
+| Browser acceptance | node --import tsx scripts/development/test-phase2-browser.mjs | PASS. Chromium exercised the real Vite app, Express API and PostgreSQL. It covered lost responses after commit, reload, tenant switching, reversal recovery after the original displayed REVERSED, draft edits, and live ledger, balance and report reads. |
+| Deployment environment | Target-specific rollout | NOT VERIFIED. Verification was limited to isolated test databases. |
 
-## Blocked
+The HTTP integration suite covers opening, receipt, issue, transfer, adjustment, draft edit, reversal, negative stock, moving-average valuation, reconciliation, master-data validation, period authorization, tenant boundaries, duplicate requests, rollback at commit, and create/post/reverse responses lost after commit. Archive, financial-year close, base-unit edits and location deactivation are exercised against concurrent stock work.
 
-- `npm run test:phase1` — blocked before tests because Prisma could not connect to `localhost:5432` (`P1001`). Its guard selected `stockerp_test`; it runs the Phase 1 auth integration suite only after migrations deploy to that test database.
-- `npm run test:phase2` — blocked before tests for the same `P1001`. It runs Phase 2 database integrity tests separately; no fallback to development occurs.
-- Phase 2 PostgreSQL tests cover cross-company composite relationship rejection and database-enforced ledger immutability, but have not run.
-- Concurrent posting, atomic rollback, route-level tenant isolation, reversal dependencies, opening completion, migration deploy, trigger behavior and projection reconciliation are not verified against PostgreSQL.
-- `npm run dev:api` — blocked before the API entrypoint starts because `tsx watch` cannot create its IPC socket in this environment (`EPERM` at `/tmp/tsx-0/*.pipe`). Running the compiled backend also failed to bind `0.0.0.0:4000` (`EPERM`), so the health endpoint could not be queried here. This is an environment socket restriction; it does not establish whether the endpoint responds in a normal development environment.
+TRUNCATE protection was checked through the live catalog and restricted-role privileges. No TRUNCATE statement was executed. For release procedures see [Phase 2 deployment](PHASE2_DEPLOYMENT.md).
 
-## Required verification when PostgreSQL is available
-
-Run `npm run test:phase1` and `npm run test:phase2` only after confirming `DATABASE_URL_TEST` points to the isolated `_test` database. Each guarded runner deploys tracked migrations to that database, then runs only its named suite. Never point either runner at `stockerp`.
+The browser harness accepts PLAYWRIGHT_MODULE for a locally installed Playwright module and CHROMIUM_EXECUTABLE_PATH for an existing Chromium executable. Set DATABASE_URL explicitly to the verified loopback test database. The runner preserves test data and retains audit rows.

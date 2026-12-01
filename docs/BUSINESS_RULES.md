@@ -53,3 +53,30 @@ See [Stock Valuation](STOCK_VALUATION.md), [Stock Posting Rules](STOCK_POSTING_R
 - Display document numbers are company/type scoped and separate from database IDs.
 - Financial posting treatment for each transaction type must be documented before its posting service is implemented.
 - Valuation and period-close policies must be configured before inventory and accounting posting are enabled.
+
+## Phase 4 GST configuration decisions
+
+The current company, customer and supplier profiles hold GSTIN and free-text state. The item links to one company-scoped HSN row and one GST configuration row. HSN and GST rows are effective-dated and can be deactivated. GST rows hold CGST, SGST, IGST and cess percentages, with free-text jurisdiction and tax type. A row with zero rates or a missing item assignment does not establish exemption.
+
+Before enabling taxable invoice or note posting, confirm these choices with the business tax owner:
+
+- Define the supported GST registrations, normalized state and union territory codes, bill-to and ship-to data, and who supplies the place of supply for each supported transaction. Select CGST plus SGST or IGST only once the jurisdiction is determined. Decide which special cases are supported, including UTGST, SEZ and reverse charge.
+- Define the HSN/SAC classification and explicit taxable, exempt, nil-rated, zero-rated and out-of-scope treatments the app supports. Confirm how users designate those treatments and the corresponding document types.
+- Define how an item resolves a rate across effective dates and jurisdictions. The existing single row pointer does not resolve successor rate versions or paired intra-state and inter-state rates. Confirm the controlling date, rate precedence, cess basis and how missing or ambiguous configurations are resolved.
+- Confirm inclusive and exclusive price entry, permitted line and document discounts, discount apportionment, taxable-value calculation, and the exact order and precision for rounding each tax component and the final total.
+- Define when a customer credit note, internal supplier debit memo or supplier-issued GST note can adjust original tax. Capture the original posted document and line tax snapshots, the external document reference where applicable, and the correction reason. Confirm applicable time limits and treatment of advances and refunds before adding statutory posting.
+- Confirm invoice and challan series and required print particulars, retention of party/registration snapshots, and any e-invoicing or e-way bill obligations before issuing statutory documents.
+
+See the CBIC source for the document fields and kinds relevant to these decisions. [CBIC invoice, credit and debit note rules](https://cbic-gst.gov.in/gst-invoice-rules.html)
+
+## Commercial stock returns
+
+A commercial return references the actual stock line on a posted delivery or GRN. The source fixes item, batch, serial and batch dates. The return names the receiving or issuing location and uses base-unit quantities. Approved drafts compete for the remaining quantity at posting under the shared company lock. Posted returns consume that quantity until their stock movement is reversed. Sales returns restore a proportional share of the original delivery ledger value with cumulative currency rounding. Purchase returns use the outward valuation and availability rules for the issuing location.
+
+Return reversals follow the stock engine's open-period, dependency and availability checks. The original return and all ledger history are retained. Return posting and reversal generate commercial audit events in the stock transaction.
+
+## Operational advances, receipts, payments and refunds
+
+An approved funds document records an external cash or bank transaction in company currency. The user supplies the external reference. A posted receipt, payment or advance remains unallocated until invoice settlement is available. A refund links to a posted, unreversed funds document for the same company, party, side and currency. Concurrent refunds share the company transaction lock and can consume only the remaining unallocated amount. Reversal restores the refundable amount, preserves the original amount and reference, and uses a documented reason and date in an open financial year. Dependent refunds must be reversed first.
+
+These records provide operational funds history. Statutory advance or refund documents and related GST treatment require the tax configuration decisions above. Cash and bank ledger account mapping belongs to the centralized accounting integration.

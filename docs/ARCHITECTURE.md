@@ -31,7 +31,7 @@ Company-owned models carry `companyId`; uniqueness is scoped by company. Stock p
 
 ## Phase 2 inventory module
 
-The inventory module uses a company/item moving weighted-average pool and a transactional `StockBalance` projection. `StockLedgerEntry` is the source of truth. Posting/reversal use serializable Prisma transactions, advisory lock keys and idempotency records. See [Inventory Architecture](INVENTORY_ARCHITECTURE.md), [Stock Valuation](STOCK_VALUATION.md) and [Stock Posting Rules](STOCK_POSTING_RULES.md). The implementation is present but database integration verification is pending.
+The inventory module uses a company/item moving weighted-average pool and a transactional `StockBalance` projection. `StockLedgerEntry` is the source of truth. Posting and reversal use Read Committed Prisma transactions, a shared company advisory lock and idempotency records. See [Inventory Architecture](INVENTORY_ARCHITECTURE.md), [Stock Valuation](STOCK_VALUATION.md) and [Stock Posting Rules](STOCK_POSTING_RULES.md). See [Phase 2 testing](PHASE2_TESTING.md) for PostgreSQL results.
 
 ## Database operations and migration safety
 
@@ -45,3 +45,7 @@ The inventory module uses a company/item moving weighted-average pool and a tran
 The API listens on `API_PORT` (default 4000); Vite listens on 5173. PostgreSQL is local and configured through `DATABASE_URL`. No container runtime is required.
 
 See [Owner-controlled registration approval](OWNER_REGISTRATION_APPROVAL.md) for shared rate limiting, legacy session handling, and the rollout runbook.
+
+## Phase 2 acceptance
+
+Inventory and company settings share a company-scoped PostgreSQL transaction lock. Stock writes set transaction-local company context and revalidate membership and permissions after taking the lock. See [Transaction rules](TRANSACTION_RULES.md) and the [Phase 2 requirement matrix](IMPLEMENTATION_PLAN.md).

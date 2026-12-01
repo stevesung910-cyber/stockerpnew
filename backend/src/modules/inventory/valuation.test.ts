@@ -15,6 +15,11 @@ describe("company/item moving weighted average decimal policy", () => {
     assert.equal(firstValue.plus(secondValue).minus(issueValue(D("50"), average!)).toString(), "2250");
   });
 
+  it("rounds currency after preserving the full multiplication precision", () => {
+    const quantity = new Prisma.Decimal("99999999999998.999999");
+    assert.equal(receiptValue(quantity, new Prisma.Decimal("0.005")).toFixed(2), "499999999999.99");
+  });
+
   it("rounds posted currency half up and refuses an average for zero or negative quantity", () => {
     assert.equal(roundCurrency(D("1.005")).toString(), "1.01");
     assert.equal(movingAverageCost(D("0"), D("10")), null);

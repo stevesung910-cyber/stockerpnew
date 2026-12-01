@@ -46,8 +46,42 @@ describe("Phase 2 database integrity", () => {
       const year = await tx.financialYear.create({ data: { companyId: c.id, code: "FYTEST", timezone: "Asia/Kolkata", startDate: new Date("2026-04-01T00:00:00Z"), endDate: new Date("2027-03-31T00:00:00Z") } });
       const document = await tx.stockDocument.create({ data: { companyId: c.id, financialYearId: year.id, type: "RECEIPT", status: "DRAFT", documentNumber: "TEST-1", effectiveDate: new Date("2026-04-01T00:00:00Z"), createdByUserId: "integration-test" } });
       const line = await tx.stockDocumentLine.create({ data: { companyId: c.id, documentId: document.id, lineNumber: 1, itemId: item.id, locationId, enteredQuantity: new Prisma.Decimal(2), enteredUnitId: unit.id, conversionFactor: new Prisma.Decimal(1), baseQuantity: new Prisma.Decimal(2), unitCost: new Prisma.Decimal(3), lineValue: new Prisma.Decimal(6) } });
+      const draftOnly = await tx.stockDocument.create({ data: { companyId: c.id, financialYearId: year.id, type: "RECEIPT", status: "DRAFT", documentNumber: "TEST-2", effectiveDate: document.effectiveDate, createdByUserId: "integration-test" } });
+      const movement = { companyId: c.id, itemId: item.id, locationId, documentId: document.id, lineId: line.id,
+        effectiveDate: document.effectiveDate, signedBaseQuantity: new Prisma.Decimal(2), signedInventoryValue: new Prisma.Decimal(6),
+        unitCost: new Prisma.Decimal(3), entryType: "RECEIPT" as const };
+      async function rejects(work: () => Promise<unknown>, expected: RegExp) {
+        await tx.$executeRawUnsafe("SAVEPOINT guard_check");
+        try { await assert.rejects(work, expected); }
+        finally { await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT guard_check"); }
+      }
+      await rejects(() => tx.stockLedgerEntry.create({ data: movement }), /must match its posted document and line/);
       await tx.stockDocument.update({ where: { id: document.id }, data: { status: "POSTED", postedAt: new Date(), postedByUserId: "integration-test" } });
-      const entry = await tx.stockLedgerEntry.create({ data: { companyId: c.id, itemId: item.id, locationId, documentId: document.id, lineId: line.id, effectiveDate: document.effectiveDate, signedBaseQuantity: new Prisma.Decimal(2), signedInventoryValue: new Prisma.Decimal(6), unitCost: new Prisma.Decimal(3), entryType: "RECEIPT" } });
+      await rejects(() => tx.stockLedgerEntry.create({ data: { ...movement, signedBaseQuantity: "3" } }), /must match the line quantity/);
+      await rejects(() => tx.stockLedgerEntry.create({ data: { ...movement, signedInventoryValue: "9" } }), /cost and value/);
+      await rejects(() => tx.stockLedgerEntry.create({ data: { ...movement, unitCost: "4" } }), /cost and value/);
+      const draftLine = await tx.stockDocumentLine.create({ data: {
+        companyId: c.id, documentId: draftOnly.id, lineNumber: 2, itemId: item.id, locationId,
+        enteredQuantity: "1", enteredUnitId: unit.id, conversionFactor: "1", baseQuantity: "1", unitCost: "3", lineValue: "3"
+      } });
+      await rejects(() => tx.stockDocumentLine.update({ where: { id: draftLine.id }, data: { documentId: document.id } }), /editable parent/);
+      await rejects(() => tx.stockDocument.update({ where: { id: draftOnly.id }, data: { status: "POSTED" } }), /lifecycle metadata/);
+      await rejects(() => tx.stockLedgerEntry.create({ data: { ...movement, effectiveDate: new Date("2026-05-01") } }), /must match its posted document and line/);
+      await rejects(() => tx.stockDocumentLine.update({ where: { id: line.id }, data: { documentId: draftOnly.id } }), /immutable/);
+      await rejects(() => tx.stockDocumentLine.update({ where: { id: line.id }, data: { unitCost: "4" } }), /immutable/);
+      await rejects(() => tx.stockDocumentLine.delete({ where: { id: line.id } }), /immutable/);
+      const entry = await tx.stockLedgerEntry.create({ data: movement });
+      await rejects(() => tx.stockLedgerEntry.delete({ where: { id: entry.id } }), /append-only/);
+      await rejects(() => tx.stockBalance.create({ data: { companyId: c.id, itemId: item.id, locationId, baseQuantity: "-1" } }), /StockBalance_nonnegative_quantity/);
+      await rejects(async () => {
+        await tx.stockDocument.update({ where: { id: document.id }, data: {
+          status: "REVERSED", reversedByUserId: "integration-test", reversedAt: new Date()
+        } });
+        await tx.$executeRaw`SET CONSTRAINTS "StockDocument_complete" IMMEDIATE`;
+      }, /requires a posted reversal/);
+      const event = await tx.auditEvent.create({ data: { companyId: c.id, action: "test", targetType: "test", outcome: "SUCCESS" } });
+      await rejects(() => tx.auditEvent.update({ where: { id: event.id }, data: { action: "changed" } }), /append-only/);
+      await rejects(() => tx.auditEvent.delete({ where: { id: event.id } }), /append-only/);
       await tx.$executeRawUnsafe("SAVEPOINT ledger_mutation_check");
       try { await tx.stockLedgerEntry.update({ where: { id: entry.id }, data: { signedBaseQuantity: new Prisma.Decimal(1) } }); }
       catch { blocked = true; await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT ledger_mutation_check"); }
