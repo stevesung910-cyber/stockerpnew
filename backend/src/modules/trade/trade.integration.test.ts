@@ -50,7 +50,7 @@ async function fixture() {
       body: body === undefined ? undefined : JSON.stringify(body) });
   };
   const api = await login(roles.companyAdminRoleId);
-  const unit = await prisma.unitOfMeasure.create({ data: { companyId: company.id, code: "EA", name: "Each", symbol: "ea" } });
+  const unit = await prisma.unitOfMeasure.findUniqueOrThrow({ where: { companyId_code: { companyId: company.id, code: "EA" } } });
   const item = await prisma.item.create({ data: { companyId: company.id, baseUnitId: unit.id, name: "Item", code: "ITEM" } });
   const customer = await prisma.customer.create({ data: { companyId: company.id, name: "Buyer", code: "BUY" } });
   const supplier = await prisma.supplier.create({ data: { companyId: company.id, name: "Supplier", code: "SUP" } });

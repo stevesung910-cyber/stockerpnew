@@ -9,6 +9,7 @@ import { CompanyFormPage, CompanySelectPage, InvitationAcceptPage, RoleManagemen
 import { GmailSettings } from "../pages/GmailSettings";
 import { InventoryPages } from "../pages/InventoryPages";
 import { TradePlanning } from "../pages/TradePlanning";
+import { QuotationPage } from "../features/quotation/QuotationPage";
 import { AuthGuard, CompanyGuard } from "../features/auth/AuthGuard";
 
 export default function App() {
@@ -41,6 +42,7 @@ export default function App() {
         <Route element={<CompanyGuard/>}>
           <Route index element={<Dashboard/>}/><Route path="settings/company" element={<CompanyFormPage edit/>}/><Route path="settings/users" element={<UserManagementPage/>}/><Route path="settings/roles" element={<RoleManagementPage/>}/>
           <Route path="master-data/:page" element={<InventoryPages/>}/><Route path="inventory/:page" element={<InventoryPages/>}/><Route path="financial-years" element={<InventoryPages/>}/><Route path="reports" element={<InventoryPages/>}/>
+          <Route path="trade/SALES_QUOTATION" element={<QuotationPage/>}/>
           <Route path="trade/:kind" element={<TradePlanning/>}/>
           <Route path=":section/:page" element={<ModulePage/>}/>
         </Route>

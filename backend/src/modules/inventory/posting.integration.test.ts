@@ -38,7 +38,7 @@ async function fixture() {
   const cookie = await session(company.id, roles.companyAdminRoleId);
   const year = await prisma.financialYear.create({ data: { companyId: company.id, code: "TEST", timezone: "UTC",
     startDate: testDate(oldDay), endDate: testDate("2026-12-31") } });
-  const unit = await prisma.unitOfMeasure.create({ data: { companyId: company.id, code: "EA", name: "Each", symbol: "ea" } });
+  const unit = await prisma.unitOfMeasure.findUniqueOrThrow({ where: { companyId_code: { companyId: company.id, code: "EA" } } });
   const item = await prisma.item.create({ data: { companyId: company.id, code: "ITEM", name: "Item", baseUnitId: unit.id } });
   const locationId = randomUUID();
   const warehouse = await prisma.warehouseLocation.create({ data: { id: locationId, warehouseId: locationId,

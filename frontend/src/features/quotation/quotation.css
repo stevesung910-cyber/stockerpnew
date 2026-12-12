@@ -1,0 +1,605 @@
+.quotation-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.quotation-toolbar,
+.quotation-bottom-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.quotation-panel {
+  padding: 22px;
+}
+
+.quotation-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.quotation-section-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quotation-section-heading > div > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 9px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.quotation-section-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+  color: #172033;
+}
+
+.quotation-section-heading p {
+  margin: 4px 0 0;
+  color: #718096;
+  font-size: 12px;
+}
+
+.quotation-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.quotation-form-grid .form-field {
+  min-width: 0;
+}
+
+.quotation-form-grid input,
+.quotation-form-grid select,
+.quotation-form-grid textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.quotation-full {
+  grid-column: 1 / -1;
+}
+
+.quotation-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.quotation-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+}
+
+.quotation-line-editor {
+  padding: 17px;
+  margin-top: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #fbfcfe;
+}
+
+.quotation-line-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.quotation-remove {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff1f2;
+  color: #be123c;
+  cursor: pointer;
+}
+
+.quotation-line-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.quotation-line-total b {
+  color: #172033;
+}
+
+.quotation-totals-preview {
+  width: min(100%, 390px);
+  margin: 22px 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quotation-totals-preview > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.quotation-totals-preview b {
+  color: #172033;
+  font-variant-numeric: tabular-nums;
+}
+
+.quotation-totals-preview .grand {
+  padding-top: 12px;
+  border-top: 1px solid #cbd5e1;
+  color: #172033;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.quotation-totals-preview .grand b {
+  color: #1d4ed8;
+}
+
+.quotation-bottom-actions {
+  justify-content: flex-end;
+}
+
+/* A4 quotation preview */
+.quotation-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 20px;
+  background: #e9edf3;
+  border-radius: 12px;
+}
+
+.quotation-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  min-height: 297mm;
+  box-sizing: border-box;
+  padding: 13mm 13mm 17mm;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 5px 25px rgba(15, 23, 42, .12);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10px;
+}
+
+.quote-company-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #1e293b;
+}
+
+.quote-company-header img {
+  max-width: 82px;
+  max-height: 72px;
+  object-fit: contain;
+}
+
+.quote-company-header h1 {
+  margin: 0 0 5px;
+  font-size: 21px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.quote-company-header p {
+  margin: 3px 0;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.quote-title {
+  text-align: right;
+}
+
+.quote-title h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: 1px;
+}
+
+.quote-title p {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.quote-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-left: 1px solid #aab2bd;
+  border-top: 1px solid #aab2bd;
+  margin-top: 12px;
+}
+
+.quote-meta-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 37px;
+  box-sizing: border-box;
+  padding: 7px;
+  border-right: 1px solid #aab2bd;
+  border-bottom: 1px solid #aab2bd;
+}
+
+.quote-meta-grid b {
+  color: #475569;
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.quote-meta-grid span {
+  overflow-wrap: anywhere;
+  font-size: 9px;
+}
+
+.quote-address-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 13px 0;
+}
+
+.quote-address-grid > div {
+  min-height: 95px;
+  padding: 9px;
+  border: 1px solid #aab2bd;
+}
+
+.quote-address-grid h3,
+.quote-bank h3,
+.quote-remarks h3 {
+  margin: 0 0 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.quote-address-grid b {
+  font-size: 10px;
+}
+
+.quote-address-grid p {
+  margin: 5px 0;
+  font-size: 9px;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
+.quote-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8px;
+}
+
+.quote-print-table th,
+.quote-print-table td {
+  padding: 7px 4px;
+  border: 1px solid #7b8794;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.quote-print-table th {
+  background: #edf1f5;
+  font-weight: 800;
+}
+
+.quote-print-table th:nth-child(2),
+.quote-print-table td:nth-child(2) {
+  width: 28%;
+  text-align: left;
+}
+
+.quote-print-table td small {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 7px;
+}
+
+.quote-summary {
+  width: 52%;
+  margin: 13px 0 0 auto;
+  border: 1px solid #aab2bd;
+}
+
+.quote-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #d4d9df;
+  font-size: 9px;
+}
+
+.quote-summary > div:last-child {
+  border-bottom: 0;
+}
+
+.quote-summary .grand {
+  background: #edf1f5;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.quote-words {
+  margin-top: 13px;
+  padding: 9px;
+  border: 1px solid #aab2bd;
+  font-size: 9px;
+}
+
+.quote-bank {
+  margin-top: 12px;
+  padding: 9px;
+  border: 1px solid #aab2bd;
+}
+
+.quote-bank p {
+  margin: 5px 0;
+  font-size: 9px;
+}
+
+.quote-certification {
+  margin-top: 15px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.quote-page-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  text-align: right;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.quotation-paper-second {
+  min-height: 297mm;
+}
+
+.quote-receiver {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 0;
+  border-bottom: 1px solid #aab2bd;
+}
+
+.quote-receiver span {
+  min-width: 100px;
+}
+
+.quote-remarks {
+  margin-top: 25px;
+  min-height: 100px;
+  padding: 12px;
+  border: 1px solid #aab2bd;
+}
+
+.quote-remarks p {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.quote-signature {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 100px;
+  padding-right: 12px;
+}
+
+.quote-signature p {
+  margin: 0 0 45px;
+  font-weight: 700;
+}
+
+.quote-signature span {
+  padding-top: 7px;
+  border-top: 1px solid #334155;
+  font-weight: 700;
+}
+
+@media (max-width: 850px) {
+  .quotation-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .quotation-preview {
+    align-items: flex-start;
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .quotation-panel {
+    padding: 15px;
+  }
+
+  .quotation-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quotation-full {
+    grid-column: auto;
+  }
+
+  .quotation-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .quotation-line-total {
+    flex-direction: column;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .quotation-preview,
+  .quotation-preview * {
+    visibility: visible !important;
+  }
+
+  .quotation-preview {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    background: #fff;
+  }
+
+  .quotation-paper {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    margin: 0;
+    padding: 13mm 13mm 17mm;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+    overflow: hidden;
+  }
+
+  .quotation-paper:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .quotation-workspace {
+    display: block;
+  }
+}
+
+
+/* Refined one-page quotation layout */
+.quote-company-header {
+  align-items: start;
+  padding-bottom: 13px;
+}
+
+.quote-company-header > div:nth-child(2) {
+  min-width: 0;
+}
+
+.quote-company-header h1 {
+  font-size: 23px;
+  letter-spacing: .3px;
+  line-height: 1.2;
+}
+
+.quote-title h2 {
+  white-space: nowrap;
+  font-size: 20px;
+}
+
+.quote-title .quote-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 8px;
+  background: #edf1f5;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .7px;
+}
+
+.quote-meta-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.quote-address-grid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quote-print-table th,
+.quote-print-table td {
+  line-height: 1.35;
+}
+
+.quote-summary {
+  margin-top: 12px;
+}
+
+.quote-words,
+.quote-bank {
+  margin-top: 10px;
+}
+
+@media print {
+  .quotation-paper {
+    width: 210mm;
+    min-height: 297mm;
+    height: auto;
+    margin: 0;
+    box-shadow: none;
+    break-after: auto;
+    page-break-after: auto;
+    overflow: visible;
+  }
+
+  .quotation-paper:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

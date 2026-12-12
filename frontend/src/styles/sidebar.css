@@ -1,0 +1,195 @@
+/* StockERP Premium Navy Sidebar */
+
+.sidebar {
+  width: var(--erp-sidebar-width);
+  background: var(--erp-navy);
+  border-right: 1px solid #243652;
+  color: #fff;
+  transition: width var(--erp-transition);
+}
+
+.brand-row {
+  height: 76px;
+  padding: 0 24px;
+  border-bottom: 1px solid #ffffff18;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--erp-blue);
+}
+
+.brand-name {
+  color: #fff;
+  font-size: 21px;
+}
+
+.company-picker {
+  min-height: 64px;
+  margin: 16px 13px 12px;
+  padding: 11px;
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
+  background: var(--erp-navy-soft);
+  color: #fff;
+}
+
+.company-picker:hover {
+  background: var(--erp-navy-hover);
+}
+
+.company-info b,
+.profile-text b {
+  color: #fff;
+  font-size: 13px;
+}
+
+.company-info small,
+.profile-text small {
+  color: #a7b6cd;
+  font-size: 11px;
+}
+
+.side-nav {
+  padding: 12px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #40516b transparent;
+}
+
+.nav-group {
+  margin-bottom: 19px;
+}
+
+.nav-heading {
+  padding: 10px 11px 8px;
+  color: #8497b4;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+}
+
+.nav-item {
+  height: 46px;
+  min-height: 46px;
+  gap: 13px;
+  padding: 0 13px;
+  margin: 3px 0;
+  border-radius: 9px;
+  color: #c1cde0;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background var(--erp-transition), color var(--erp-transition);
+}
+
+.nav-item svg {
+  flex-shrink: 0;
+  color: #9eafc9;
+}
+
+.nav-item:hover {
+  background: #ffffff12;
+  color: #fff;
+}
+
+.nav-item.active {
+  background: var(--erp-blue);
+  color: #fff;
+  font-weight: 600;
+}
+
+.nav-item.active svg {
+  color: #fff;
+}
+
+.sidebar-bottom {
+  padding: 12px 14px;
+  border-top: 1px solid #ffffff18;
+}
+
+.profile {
+  margin: 12px 3px 2px;
+  padding: 13px 3px 4px;
+  border-top: 1px solid #ffffff18;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  background: #294b7c;
+  color: #fff;
+}
+
+.profile-text b {
+  font-size: 12px;
+}
+
+.profile-text a {
+  color: #91b5ff;
+  font-size: 11px;
+}
+
+.signout-button {
+  color: #b9c7db;
+}
+
+.collapse-button {
+  border-color: #344a69;
+  background: #203453;
+  color: #fff;
+}
+
+.sidebar-collapsed {
+  width: var(--erp-sidebar-collapsed-width);
+}
+
+.sidebar-collapsed .brand-row {
+  padding: 0 23px;
+}
+
+.sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.main-area {
+  margin-left: var(--erp-sidebar-width);
+}
+
+.sidebar-collapsed ~ .main-area {
+  margin-left: var(--erp-sidebar-collapsed-width);
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .sidebar {
+    width: var(--erp-sidebar-width);
+  }
+
+  .sidebar-collapsed {
+    width: var(--erp-sidebar-collapsed-width);
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: 255px;
+  }
+
+  .sidebar-collapsed {
+    width: 255px;
+  }
+
+  .sidebar-collapsed .brand-row {
+    padding: 0 21px;
+  }
+
+  .sidebar-collapsed .nav-item {
+    justify-content: flex-start;
+    padding: 0 13px;
+  }
+
+  .main-area,
+  .sidebar-collapsed ~ .main-area {
+    margin-left: 0;
+  }
+}

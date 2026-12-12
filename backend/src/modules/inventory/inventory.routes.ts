@@ -3,7 +3,7 @@ import { trackingQuantity, unreservedQuantity } from "./stock-availability";
 import { reorderRecommendation, reorderThreshold, type ReorderPolicy } from "./reorder";
 import { fifoAgeing, trackingReport } from "./tracking-reports";
 import { ledgerFilters, parseInventoryFilters, locationFilter } from "./ledger-filters";
-import { stockMovementKinds } from "@stockerp/shared";
+import { GST_REGISTRATION_TYPES, normalizeGstin, normalizePan, normalizeStateCode, stockMovementKinds, validatePartyGstDetails } from "@stockerp/shared";
 import { Router, type RequestHandler } from "express";
 import { stockCompanyTransaction } from "../../database/stock-company-transaction";
 import { randomUUID } from "node:crypto";
@@ -191,9 +191,79 @@ route("patch", "/gst-configurations/:id", "taxes.manage", async(req,res)=>{const
 
 for (const kind of ["suppliers", "customers"] as const) {
   const delegate: any = kind === "suppliers" ? prisma.supplier : prisma.customer;
+  const partyLabel = kind === "suppliers" ? "Supplier" : "Customer";
+  const partyKey = kind.slice(0, -1);
+  const gstFields = z.object({
+    gstin: z.string().trim().max(15).optional().nullable(),
+    pan: z.string().trim().max(10).optional().nullable(),
+    gstRegistrationType: z.enum(GST_REGISTRATION_TYPES).optional().nullable(),
+    stateCode: z.string().trim().max(2).optional().nullable(),
+  });
+  const normalizeGstFields = (input: z.infer<typeof gstFields>) => ({
+    gstin: input.gstin == null || !normalizeGstin(input.gstin) ? null : normalizeGstin(input.gstin),
+    pan: input.pan == null || !normalizePan(input.pan) ? null : normalizePan(input.pan),
+    gstRegistrationType: input.gstRegistrationType ?? null,
+    stateCode: input.stateCode == null || !input.stateCode.trim() ? null : normalizeStateCode(input.stateCode),
+  });
+  const validateGstFields = (values: { gstin?: string | null; pan?: string | null; gstRegistrationType?: string | null; stateCode?: string | null }) => {
+    const result = validatePartyGstDetails({
+      gstin: values.gstin,
+      pan: values.pan,
+      registrationType: values.gstRegistrationType,
+      stateCode: values.stateCode,
+    });
+    if (!result.valid) throw fail(result.errors.join(" "), 400, "GST_VALIDATION_FAILED");
+  };
+
   route("get", `/${kind}`, `${kind}.view`, async (req,res)=>{const {q,skip,take}=listArgs(req); const where={companyId:company(req),...(q.search?{OR:[{name:{contains:q.search,mode:"insensitive" as const}},{code:{contains:q.search,mode:"insensitive" as const}}]}:{})}; const [rows,total]=await Promise.all([delegate.findMany({where,skip,take,orderBy:{name:"asc"}}),delegate.count({where})]);respond(res,req,{rows,total,page:q.page,pageSize:take});});
-  route("post", `/${kind}`, `${kind}.create`, async (req,res)=>{const input=z.object({code:safeText.max(50),name:safeText,email:z.string().email().optional().nullable(),phone:z.string().max(30).optional().nullable(),gstin:z.string().max(15).optional().nullable(),pan:z.string().max(10).optional().nullable(),state:z.string().max(100).optional().nullable(),address:z.record(z.string(),z.unknown()).optional()}).parse(req.body);const row=await auditedCreate(req,`inventory.${kind.slice(0,-1)}_created`,kind.slice(0,-1)==="supplier"?"Supplier":"Customer",tx=>kind==="suppliers"?tx.supplier.create({data:{...input,address:input.address as Prisma.InputJsonValue|undefined,companyId:company(req)}}):tx.customer.create({data:{...input,address:input.address as Prisma.InputJsonValue|undefined,companyId:company(req)}}));respond(res,req,{[kind.slice(0,-1)]:row},201);});
-  route("patch", `/${kind}/:id`, `${kind}.edit`, async(req,res)=>{const id=String(req.params.id);const input=z.object({code:safeText.max(50).optional(),name:safeText.optional(),email:z.string().email().optional().nullable(),phone:z.string().max(30).optional().nullable(),gstin:z.string().max(15).optional().nullable(),pan:z.string().max(10).optional().nullable(),state:z.string().max(100).optional().nullable(),address:z.record(z.string(),z.unknown()).optional(),active:z.boolean().optional()}).parse(req.body);const current=await delegate.findFirst({where:{id,companyId:company(req)}});if(!current)throw fail("Party not found.",404);const row=await prisma.$transaction(async tx=>{const model=kind==="suppliers"?tx.supplier:tx.customer;const updated=await (model as any).update({where:{id},data:{...input,...(input.address?{address:input.address as Prisma.InputJsonValue}:{})}});await writeAuditEvent(tx,{...ctx(req),action:`inventory.${kind.slice(0,-1)}_updated`,targetType:kind.slice(0,-1)==="supplier"?"Supplier":"Customer",targetId:id,outcome:"SUCCESS"});return updated;});respond(res,req,{[kind.slice(0,-1)]:row});});
+
+  route("post", `/${kind}`, `${kind}.create`, async (req,res)=>{
+    const schema = z.object({
+      code:safeText.max(50), name:safeText, email:z.string().email().optional().nullable(),
+      phone:z.string().max(30).optional().nullable(), gstin:z.string().trim().max(15).optional().nullable(),
+      pan:z.string().trim().max(10).optional().nullable(), gstRegistrationType:z.enum(GST_REGISTRATION_TYPES).optional().nullable(),
+      state:z.string().max(100).optional().nullable(), stateCode:z.string().trim().max(2).optional().nullable(),
+      address:z.record(z.string(),z.unknown()).optional()
+    });
+    const input = schema.parse(req.body);
+    const gst = normalizeGstFields(input);
+    validateGstFields(gst);
+    const row=await auditedCreate(req,`inventory.${partyKey}_created`,partyLabel,tx=>kind==="suppliers"
+      ? tx.supplier.create({data:{...input,...gst,address:input.address as Prisma.InputJsonValue|undefined,companyId:company(req)}})
+      : tx.customer.create({data:{...input,...gst,address:input.address as Prisma.InputJsonValue|undefined,companyId:company(req)}}));
+    respond(res,req,{[partyKey]:row},201);
+  });
+
+  route("patch", `/${kind}/:id`, `${kind}.edit`, async(req,res)=>{
+    const id=String(req.params.id);
+    const schema = z.object({
+      code:safeText.max(50).optional(), name:safeText.optional(), email:z.string().email().optional().nullable(),
+      phone:z.string().max(30).optional().nullable(), gstin:z.string().trim().max(15).optional().nullable(),
+      pan:z.string().trim().max(10).optional().nullable(), gstRegistrationType:z.enum(GST_REGISTRATION_TYPES).optional().nullable(),
+      state:z.string().max(100).optional().nullable(), stateCode:z.string().trim().max(2).optional().nullable(),
+      address:z.record(z.string(),z.unknown()).optional(), active:z.boolean().optional()
+    });
+    const input=schema.parse(req.body);
+    const current=await delegate.findFirst({where:{id,companyId:company(req)}});
+    if(!current)throw fail("Party not found.",404);
+    const hasGstChanges = ["gstin", "pan", "gstRegistrationType", "stateCode"].some(key => Object.prototype.hasOwnProperty.call(input, key));
+    const gst = normalizeGstFields({
+      gstin: input.gstin === undefined ? current.gstin : input.gstin,
+      pan: input.pan === undefined ? current.pan : input.pan,
+      gstRegistrationType: input.gstRegistrationType === undefined ? current.gstRegistrationType : input.gstRegistrationType,
+      stateCode: input.stateCode === undefined ? current.stateCode : input.stateCode,
+    });
+    if (hasGstChanges) validateGstFields(gst);
+    const {gstin:_gstin,pan:_pan,gstRegistrationType:_registration,stateCode:_stateCode,...otherFields}=input;
+    const data = {...otherFields,...(hasGstChanges?gst:{}),...(input.address?{address:input.address as Prisma.InputJsonValue}:{})};
+    const row=await prisma.$transaction(async tx=>{
+      const model=kind==="suppliers"?tx.supplier:tx.customer;
+      const updated=await (model as any).update({where:{id_companyId:{id,companyId:company(req)}},data});
+      await writeAuditEvent(tx,{...ctx(req),action:`inventory.${partyKey}_updated`,targetType:partyLabel,targetId:id,outcome:"SUCCESS"});
+      return updated;
+    });
+    respond(res,req,{[partyKey]:row});
+  });
 }
 
 route("get", "/warehouses", "warehouses.view", async (req,res)=>{const rows=await prisma.warehouseLocation.findMany({where:{companyId:company(req),type:"WAREHOUSE",stockCondition:{not:"TRANSIT"}},orderBy:{code:"asc"}});respond(res,req,{warehouses:rows});});

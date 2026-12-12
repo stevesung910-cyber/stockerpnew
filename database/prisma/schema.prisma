@@ -9,6 +9,18 @@ datasource db {
   shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
+enum UnitCategory {
+  LENGTH
+  AREA
+  WEIGHT
+  VOLUME
+  COUNT
+  PACKAGING
+  TIME
+  SERVICE
+  CUSTOM
+}
+
 enum MembershipStatus {
   ACTIVE
   INVITED
@@ -311,6 +323,13 @@ model UnitOfMeasure {
   name String
   symbol String
   decimalPlaces Int @default(6)
+
+  // Central unit master metadata
+  category UnitCategory?
+  factorToCanonical Decimal? @db.Decimal(30,12)
+  isSystemDefined Boolean @default(false)
+  gstUqcCode String?
+
   active Boolean @default(true)
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   baseItems Item[] @relation("ItemBaseUnit")
@@ -318,6 +337,7 @@ model UnitOfMeasure {
   documentLines StockDocumentLine[]
   @@unique([id, companyId])
   @@unique([companyId, code])
+  @@index([companyId, category, active])
 }
 
 model HsnCode {
@@ -421,7 +441,9 @@ model Supplier {
   phone String?
   gstin String?
   pan String?
+  gstRegistrationType GstRegistrationType?
   state String?
+  stateCode String? @db.VarChar(2)
   address Json?
   active Boolean @default(true)
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
@@ -441,13 +463,24 @@ model Customer {
   phone String?
   gstin String?
   pan String?
+  gstRegistrationType GstRegistrationType?
   state String?
+  stateCode String? @db.VarChar(2)
   address Json?
   active Boolean @default(true)
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   @@unique([id, companyId])
   @@unique([companyId, code])
   @@index([companyId, name])
+}
+
+enum GstRegistrationType {
+  REGULAR
+  COMPOSITION
+  UNREGISTERED
+  SEZ
+  GOVERNMENT
+  OTHER
 }
 
 enum StockCondition {

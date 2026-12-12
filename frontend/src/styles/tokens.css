@@ -1,0 +1,47 @@
+:root {
+  /* Brand */
+  --erp-navy: #101d35;
+  --erp-navy-soft: #172744;
+  --erp-navy-hover: #203453;
+  --erp-blue: #3978f6;
+  --erp-blue-hover: #2865df;
+
+  /* Workspace */
+  --erp-workspace: #f4f7fc;
+  --erp-surface: #ffffff;
+  --erp-border: #e5eaf2;
+
+  /* Typography */
+  --erp-text: #17243a;
+  --erp-text-secondary: #53627a;
+  --erp-text-muted: #8290a5;
+  --erp-text-inverse: #ffffff;
+
+  /* Status */
+  --erp-success: #15966b;
+  --erp-warning: #d99132;
+  --erp-danger: #dc5555;
+
+  /* Layout */
+  --erp-sidebar-width: 280px;
+  --erp-sidebar-collapsed-width: 84px;
+  --erp-topbar-height: 76px;
+
+  /* Spacing */
+  --erp-space-1: 4px;
+  --erp-space-2: 8px;
+  --erp-space-3: 12px;
+  --erp-space-4: 16px;
+  --erp-space-5: 20px;
+  --erp-space-6: 24px;
+  --erp-space-8: 32px;
+
+  /* Radius and elevation */
+  --erp-radius-sm: 8px;
+  --erp-radius-md: 12px;
+  --erp-radius-lg: 16px;
+  --erp-shadow-card: 0 2px 12px rgba(20, 38, 68, 0.05);
+
+  /* Motion */
+  --erp-transition: 180ms ease;
+}

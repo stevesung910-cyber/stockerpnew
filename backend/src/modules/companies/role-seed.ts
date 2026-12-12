@@ -1,4 +1,5 @@
 import type { Prisma } from "../../database/generated";
+import { seedCompanyUnits } from "./unit-seed";
 
 export const ROLE_DEFINITIONS = [
   ["SUPER_ADMIN", "Super Admin"], ["COMPANY_ADMIN", "Company Admin"], ["ACCOUNTS_MANAGER", "Accounts Manager"], ["ACCOUNTANT", "Accountant"],
@@ -45,6 +46,7 @@ function permittedActions(code: string, module: string): readonly string[] {
 }
 
 export async function seedCompanyRoles(tx: Prisma.TransactionClient, companyId: string) {
+  await seedCompanyUnits(tx, companyId);
   const permissions = modules.flatMap(module => actions.map(action => ({ key: `${module}.${action}`, module, action })));
   const special = specialPermissions;
   await tx.permission.createMany({ data: [...permissions, ...special], skipDuplicates: true });
@@ -56,6 +58,9 @@ export async function seedCompanyRoles(tx: Prisma.TransactionClient, companyId: 
     roles.push(role);
     const allowed = new Set<string>(permittedModules(code));
     const grants: Array<{ key: string; module: string; action: string }> = permissions.filter(item => allowed.has(item.module) && permittedActions(code, item.module).includes(item.action));
+    if (["ACCOUNTS_MANAGER", "ACCOUNTANT", "SALES_MANAGER", "SALES_EXECUTIVE", "PURCHASE_MANAGER", "PURCHASE_EXECUTIVE", "STORE_MANAGER", "STORE_KEEPER", "PRODUCTION_MANAGER", "ENGINEER"].includes(code)) {
+      grants.push({ key: "units.view", module: "units", action: "view" });
+    }
     if (code === "COMPANY_ADMIN") grants.push(...special.filter(item => !["finance.period_reopen", "inventory.negative_stock_override", "inventory.reconcile"].includes(item.key)));
     if (code === "STORE_MANAGER") grants.push(...special.filter(item => ["items.view", "financial_years.view", "inventory.receive", "inventory.issue", "inventory.transfer", "inventory.adjust", "inventory.reports.view"].includes(item.key)));
     if (code === "STORE_KEEPER") grants.push(...special.filter(item => ["items.view", "financial_years.view", "inventory.receive", "inventory.issue", "inventory.transfer", "inventory.reports.view"].includes(item.key)));
